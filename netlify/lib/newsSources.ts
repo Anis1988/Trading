@@ -49,7 +49,7 @@ const iso = (v: unknown) => {
 };
 
 /** GET JSON with a per-source time limit. Errors name only the host (never the address, which can hold the key). */
-async function getJson<T>(url: string, init: RequestInit = {}, ms = 6000): Promise<T> {
+export async function getJson<T>(url: string, init: RequestInit = {}, ms = 6000): Promise<T> {
   const host = new URL(url).hostname;
   const res = await fetch(url, { ...init, signal: AbortSignal.timeout(ms) }).catch((e) => {
     throw new Error(e instanceof Error && e.name === 'TimeoutError' ? `${host}: no answer in ${ms / 1000} s (skipped this time)` : `${host}: ${e instanceof Error ? e.message : e}`);
@@ -84,7 +84,7 @@ const isFresh = async (key: string, ttlMs: number) => {
 };
 
 /** How many of `want` calls the free plan still allows in this day/minute (read and written once per run). */
-async function takeQuota(name: string, want: number, max: number, per: 'day' | 'minute'): Promise<number> {
+export async function takeQuota(name: string, want: number, max: number, per: 'day' | 'minute'): Promise<number> {
   const slot = per === 'day' ? new Date().toISOString().slice(0, 10) : new Date().toISOString().slice(0, 16);
   try {
     const q = await readServer<{ slot: string; n: number }>(`quota-${name}`, { slot, n: 0 });

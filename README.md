@@ -79,7 +79,7 @@ The server-only variables are read only by the Netlify functions at runtime and 
 ### Market, earnings, analysts, stop-loss, concentration (free data)
 `/api/insights` (Yahoo + Finnhub free tier, `FINNHUB_KEY`) adds context without any AI cost:
 - **Market check:** S&P 500 (SPY) trend is shown on Today. While it is falling, every BUY is answered **WAIT** by a free rule (no AI call).
-- **Earnings warning:** earnings dates for the next 3 weeks show as a badge; a BUY within 5 days of earnings is answered **WAIT** by a free rule.
+- **Earnings warning:** earnings dates for the next 3 weeks show as a badge; a BUY within 5 days of earnings is answered **WAIT** by a free rule. Dates come from Finnhub; without a Finnhub key (or when it fails) from Alpha Vantage's calendar (`ALPHAVANTAGE_API_KEY`), else Nasdaq's free calendar (next 2 weeks, no key). Live quotes fall back to Finnhub when Yahoo fails.
 - **Analysts & basics:** buy/hold/sell counts, P/E, dividend yield and 52-week range on stock cards and Ideas, and passed to the AI check.
 - **Smart stop-loss:** about 2.5x the stock's typical daily move (3-15%), so calm stocks get tight stops and jumpy ones looser stops. Turn off in Settings -> Risk to use a fixed %.
 - **Concentration:** warns when one single stock (funds like VTI excluded) is over 25% of your money, or would be after a suggested buy.

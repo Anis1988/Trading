@@ -142,8 +142,36 @@ export interface Quote {
   currency?: string;
 }
 
-/** Yahoo chart endpoint (no key). Returns null when the symbol is unknown/unavailable. */
+/**
+ * Live quote: Yahoo's chart endpoint (no key); when Yahoo fails or has nothing, Finnhub's quote (FINNHUB_KEY, free) as a
+ * backup (price and previous close only). Returns null when the symbol is unknown/unavailable.
+ */
 export async function yahooQuote(symbol: string): Promise<Quote | null> {
+  let err: unknown = null;
+  try {
+    const q = await yahooChartQuote(symbol);
+    if (q) return q;
+  } catch (e) {
+    err = e;
+  }
+  const key = process.env.FINNHUB_KEY || process.env.FINNHUB_API_KEY;
+  if (key) {
+    const f = await finnhubQuote(symbol, key).catch(() => null);
+    if (f) return f;
+  }
+  if (err) throw err;
+  return null;
+}
+
+async function finnhubQuote(symbol: string, key: string): Promise<Quote | null> {
+  const res = await get(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(symbol)}`, { 'X-Finnhub-Token': key });
+  const j = (await res.json()) as { c?: number; pc?: number };
+  if (!(typeof j.c === 'number' && j.c > 0)) return null; // unknown symbols answer 0
+  const prevClose = typeof j.pc === 'number' && j.pc > 0 ? j.pc : j.c;
+  return { price: j.c, prevClose, changePct: Math.round(((j.c - prevClose) / prevClose) * 10000) / 100, closes: [prevClose, j.c] };
+}
+
+async function yahooChartQuote(symbol: string): Promise<Quote | null> {
   const res = await get(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1mo&interval=1d`);
   const j = (await res.json()) as any;
   const r = j?.chart?.result?.[0];

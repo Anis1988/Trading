@@ -3,7 +3,7 @@ import type { Health, Insight, Insiders, Market } from '../../src/lib/insightTyp
 import { yahooHistory } from './feeds';
 import { cached } from './aiBudget';
 import { getBuzz } from './reddit';
-import { finnhubKey } from './newsSources';
+import { finnhubKey, getJson, takeQuota } from './newsSources';
 
 const FINNHUB = 'https://finnhub.io/api/v1';
 const day = (d: Date) => d.toISOString().slice(0, 10);
@@ -24,15 +24,60 @@ export function getMarket(): Promise<Market | null> {
   }).catch(() => null);
 }
 
-/** Upcoming earnings for the next 3 weeks, all US companies in one call. Cached 6 hours. */
-export async function earningsMap(): Promise<Record<string, { date: string; hour?: string }>> {
+type EarningsMap = Record<string, { date: string; hour?: string }>;
+
+/** Backup 1: Alpha Vantage's earnings calendar (ALPHAVANTAGE_API_KEY), all US companies in one CSV call. */
+async function avEarnings(from: string, to: string): Promise<EarningsMap> {
+  const key = process.env.ALPHAVANTAGE_API_KEY?.trim();
+  if (!key || !(await takeQuota('av', 1, 22, 'day'))) return {};
+  const res = await fetch(`https://www.alphavantage.co/query?function=EARNINGS_CALENDAR&horizon=3month&apikey=${encodeURIComponent(key)}`, { signal: AbortSignal.timeout(8000) });
+  if (!res.ok) return {};
+  const [head, ...rows] = (await res.text()).trim().split(/\r?\n/).map((l) => l.split(','));
+  const col = (n: string) => head?.indexOf(n) ?? -1;
+  const [cs, cd, ct] = [col('symbol'), col('reportDate'), col('timeOfTheDay')];
+  const out: EarningsMap = {};
+  if (cs < 0 || cd < 0) return out; // a limit message instead of the CSV
+  for (const r of rows) {
+    const sym = r[cs], date = r[cd];
+    if (!sym || !/^\d{4}-\d\d-\d\d$/.test(date ?? '') || date < from || date > to) continue;
+    const t = ct >= 0 ? r[ct]?.toLowerCase() : '';
+    if (!out[sym] || date < out[sym].date) out[sym] = { date, hour: t?.includes('pre') ? 'bmo' : t?.includes('post') ? 'amc' : undefined };
+  }
+  return out;
+}
+
+/** Backup 2 (no key): Nasdaq's free earnings calendar, one call per weekday for the next 2 weeks. */
+async function nasdaqEarnings(days = 14): Promise<EarningsMap> {
+  const dates = Array.from({ length: days }, (_, i) => new Date(Date.now() + i * 86400_000)).filter((d) => d.getUTCDay() % 6 !== 0).map(day);
+  const headers = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36', Accept: 'application/json, text/plain, */*', Origin: 'https://www.nasdaq.com', Referer: 'https://www.nasdaq.com/' };
+  const got = await Promise.allSettled(dates.map((d) => getJson<{ data?: { rows?: { symbol?: string; time?: string }[] | null } }>(`https://api.nasdaq.com/api/calendar/earnings?date=${d}`, { headers }, 6000).then((j) => [d, j] as const)));
+  const out: EarningsMap = {};
+  for (const r of got) {
+    if (r.status !== 'fulfilled') continue;
+    const [date, j] = r.value;
+    for (const row of j.data?.rows ?? []) {
+      const sym = row.symbol?.trim().toUpperCase();
+      if (sym && (!out[sym] || date < out[sym].date)) out[sym] = { date, hour: row.time === 'time-pre-market' ? 'bmo' : row.time === 'time-after-hours' ? 'amc' : undefined };
+    }
+  }
+  return out;
+}
+
+/**
+ * Upcoming earnings for the next 3 weeks, all US companies in one call. Cached 6 hours. Finnhub first; without a
+ * Finnhub key (or when it fails) Alpha Vantage, else Nasdaq (free, next 2 weeks), so "no buying on earnings day" still works.
+ */
+export async function earningsMap(): Promise<EarningsMap> {
   const from = new Date();
   const to = new Date(Date.now() + 21 * 86400_000);
   return cached('insights-cache', `earnings-${day(from)}`, 6 * 3600_000, async () => {
-    const j = await finnhub<{ earningsCalendar?: { symbol: string; date: string; hour?: string }[] }>(`/calendar/earnings?from=${day(from)}&to=${day(to)}`);
-    const out: Record<string, { date: string; hour?: string }> = {};
+    const j = await finnhub<{ earningsCalendar?: { symbol: string; date: string; hour?: string }[] }>(`/calendar/earnings?from=${day(from)}&to=${day(to)}`).catch(() => null);
+    const out: EarningsMap = {};
     for (const e of j?.earningsCalendar ?? []) if (!out[e.symbol] || e.date < out[e.symbol].date) out[e.symbol] = { date: e.date, hour: e.hour };
-    return out;
+    if (Object.keys(out).length) return out;
+    const av = await avEarnings(day(from), day(to)).catch(() => ({}));
+    if (Object.keys(av).length) return av;
+    return nasdaqEarnings().catch(() => ({}));
   }).catch(() => ({}));
 }
 

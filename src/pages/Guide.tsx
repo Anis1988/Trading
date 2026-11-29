@@ -332,7 +332,7 @@ export function Guide() {
                 ['📈', 'The 6-month trend: 1 and 3-month change, 50-day average, overheated or not'],
                 ['🏁', 'Whether the stock is beating the whole market or just riding it'],
                 ['🌎', 'Whether the whole market is rising or falling'],
-                ['🗓', 'Upcoming earnings date'],
+                ['🗓', 'Upcoming earnings date (from Finnhub, else Alpha Vantage, else Nasdaq\'s free calendar)'],
                 ['👥', 'What analysts say, P/E, dividend, 52-week range'],
                 ['💬', 'What Reddit is saying: only how much talk and whether it is good or bad (never the posts themselves)'],
                 ['💼', 'What you own: shares, price paid, gain or loss, and how long you have held it (for taxes)'],
