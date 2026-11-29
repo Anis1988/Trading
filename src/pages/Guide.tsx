@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ActionChip, Change, Section, Seg, Skeleton, Sparkline, Stat, Toggle, Icon } from '../components/ui';
+import { ActionChip, Change, Section, Seg, Skeleton, Sparkline, Stat, Toggle, Icon, Ready } from '../components/ui';
 import { TabBar } from '../components/Nav';
 import { EarningsBadge, InsightLines, MarketCard } from '../components/Insight';
 import { BuzzBadge, RedditPanel } from '../components/Buzz';
@@ -170,13 +170,20 @@ export function Guide() {
             </Example>
           </Section>
 
-          <Section title="Where the news comes from" subtitle="5 free sources, checked every few minutes" icon={Icon.today}>
+          <Section title="Where the news comes from" subtitle="Free sources checked every few minutes, plus extras you can switch on" icon={Icon.today}>
             <ul className="space-y-1.5 text-sm text-slate-300">
               <li><b>Yahoo Finance</b> and <b>Nasdaq</b>: stock news for each of your stocks.</li>
               <li><b>Google News</b>: searches thousands of newspapers and sites at once.</li>
               <li><b>Finnhub</b>: company news from Reuters, MarketWatch, Seeking Alpha and others.</li>
-              <li><b>SEC filings</b>: official announcements the company <i>must</i> file with the US government within days of a big event (results, a boss leaving, layoffs, a big deal, bankruptcy). Never rumour, and often out before the articles. The app turns the form's codes into plain words.</li>
+              <li><b>SEC filings</b>: official announcements the company <i>must</i> file with the US government within days of a big event (results, a boss leaving, layoffs, a big deal, bankruptcy). Never rumour, and often out before the articles. The app turns the form's codes into plain words. The government asks who is asking, so this one only runs once a contact email is saved on the server.</li>
+              <li><b>Extras</b> (each needs a free key saved on the server; without it, it is simply skipped): <b>Alpha Vantage</b>, <b>Marketaux</b>, <b>Polygon</b> and <b>GNews</b> add more newspapers and finance sites. Their free plans only allow a few checks a day, so the app saves their answers for a few hours and asks again later.</li>
             </ul>
+            <Example caption="Settings → Alerts & email shows which sources are on. ✓ = working, ○ = needs its free key.">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                <span className="text-slate-500">News</span>
+                {[['Yahoo Finance', true], ['Google News', true], ['Nasdaq', true], ['SEC filings', true], ['Finnhub', true], ['Alpha Vantage', false], ['Marketaux', false], ['Polygon', false], ['GNews', false]].map(([n, ok]) => <Ready key={String(n)} ok={!!ok} label={String(n)} />)}
+              </div>
+            </Example>
             <Example caption="An official filing in the news list. Bad ones (restatement, bankruptcy, delisting warning) count strongly against a BUY.">
               <ul className="space-y-1 text-sm">
                 <li><span className="text-slate-300">AAPL official filing (8-K): results announced; leadership change (executive or director)</span> <span className="text-xs text-slate-500">· SEC filing · 2h</span></li>

@@ -5,6 +5,7 @@ export interface AlertStatus {
   lastRun: string | null;
   log: { ts: string; level: 'info' | 'warn' | 'error'; msg: string }[];
   ready: { ai: boolean; email: boolean; push: boolean; reddit?: boolean };
+  sources?: { name: string; on: boolean; env?: string }[]; // news sources switched on (server keys set)
   vapidPublicKey: string | null;
   devices: number;
   phones?: number; // Android app phones that get notifications

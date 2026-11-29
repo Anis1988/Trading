@@ -3,12 +3,13 @@ import type { Health, Insight, Insiders, Market } from '../../src/lib/insightTyp
 import { yahooHistory } from './feeds';
 import { cached } from './aiBudget';
 import { getBuzz } from './reddit';
+import { finnhubKey } from './newsSources';
 
 const FINNHUB = 'https://finnhub.io/api/v1';
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
 async function finnhub<T>(path: string): Promise<T | null> {
-  const key = process.env.FINNHUB_KEY;
+  const key = finnhubKey();
   if (!key) return null;
   const res = await fetch(`${FINNHUB}${path}`, { headers: { 'X-Finnhub-Token': key }, signal: AbortSignal.timeout(8000) });
   if (!res.ok) throw new Error(`finnhub.io: HTTP ${res.status}`);

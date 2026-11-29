@@ -10,7 +10,7 @@ React + TypeScript + Tailwind SPA, deployed to Netlify from GitHub. It watches n
 - **Background alerts** (Netlify Scheduled Function, hourly on weekdays) email / notify you even when the app is closed; **weekly summary** email on Fridays
 - **Installable app** (Add to Home Screen) and **phone notifications** (Web Push)
 - Poller with exponential backoff + jitter (default 5 min, configurable)
-- Sources: **Netlify function `/api/news`** (Yahoo Finance + Google News + Nasdaq RSS, official SEC 8-K filings, optional Finnhub - server-side, so no CORS blocks), browser RSS/NewsAPI as a fallback, optional MCP (also the route for X/Twitter, which is never fetched in-browser)
+- Sources: **Netlify function `/api/news`** (Yahoo Finance + Google News + Nasdaq RSS, official SEC 8-K filings, optional Finnhub / Alpha Vantage / Marketaux / Polygon / GNews when their keys are set - server-side, so no CORS blocks; the same story from several sources counts once; Settings -> Alerts & email shows which are on), browser RSS/NewsAPI as a fallback, optional MCP (also the route for X/Twitter, which is never fetched in-browser)
 - **AI trade review** (`/api/review`, Claude): every signal gets APPROVE / CAUTION / REJECT with rationale, risks and live price context. **REJECT blocks emails**; auto-email requires APPROVE; a failed review never counts as approval
 - Local engine: keyword weights + small sentiment lexicon -> side + confidence (`src/lib/signals.ts`)
 - Optional MCP: POST headlines, receive `{ signals: [{symbol, side, confidence, reason, qty, autoEmail?}] }`
@@ -50,8 +50,12 @@ git push -u origin main
 | `NETLIFY_MCP_API_KEY` | optional | MCP key (also the HMAC key) |
 | `NEWSAPI_KEY` | optional | NewsAPI |
 | `ANTHROPIC_API_KEY` | for AI review | **Server-only** (functions). Never reaches the browser |
-| `REVIEW_MODEL` | optional | Default `claude-opus-5-5`; set `claude-sonnet-5-5` for faster/cheaper reviews |
-| `FINNHUB_KEY` | optional | **Server-only**. Adds Finnhub company news |
+| `REVIEW_MODEL` | optional | Default `claude-sonnet-5-5`; set `claude-opus-5-5` for stronger (pricier) reviews |
+| `FINNHUB_KEY` (or `FINNHUB_API_KEY`) | optional | **Server-only**. Adds Finnhub company news, earnings dates, analysts. Free: https://finnhub.io/register |
+| `ALPHAVANTAGE_API_KEY` | optional | **Server-only**. Alpha Vantage news & sentiment (+ earnings-date backup). Free 25 calls/day: https://www.alphavantage.co/support/#api-key. Cached 8 h per stock, max 20 calls/day |
+| `MARKETAUX_API_KEY` | optional | **Server-only**. Marketaux news, one call for all stocks. Free 100 calls/day: https://www.marketaux.com/register. Cached 30 min |
+| `POLYGON_API_KEY` (or `MASSIVE_API_KEY`) | optional | **Server-only**. Polygon.io / Massive news. Free 5 calls/min: https://polygon.io/dashboard/signup. Cached 1 h per stock |
+| `GNEWS_API_KEY` | optional | **Server-only**. GNews search by company name. Free 100 calls/day: https://gnews.io/register. Cached 2 h per stock |
 | `SEC_CONTACT_EMAIL` | recommended | **Server-only**. Contact email sent to sec.gov in the User-Agent (SEC's fair-access rule) for the free 8-K filings feed. Without it sec.gov answers 403, so the feed is skipped |
 | `APP_ACCESS_TOKEN` | required for sync & background alerts | **Server-only**. `/api/*` requires it; enter it in Settings -> Sync & access |
 | `EMAILJS_PRIVATE_KEY` | for background alerts / weekly email | **Server-only**. EmailJS -> Account -> API keys -> Private key. Also tick *Allow EmailJS API for non-browser applications* (Account -> Security) |

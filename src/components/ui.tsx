@@ -229,3 +229,10 @@ export const Icon = {
   whatif: P(<><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8" /><path d="M3 3v5h5" /><path d="M8 15l3-3 2 2 3-4" /></>),
   guide: P(<><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5Z" /><path d="M4 19a2 2 0 0 1 2-2h13M9 7h6M9 11h4" /></>),
 };
+
+/** A small ✓/○ chip: is this set up on the server? (Settings → Alerts & email, and the Guide.) */
+export const Ready = ({ ok, label }: { ok: boolean; label: string }) => (
+  <span className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] ${ok ? 'border-emerald-300/40 text-emerald-200' : 'border-white/15 text-slate-400'}`}>
+    {ok ? '✓' : '○'} {label}
+  </span>
+);

@@ -10,6 +10,7 @@ import { redditReady } from '../lib/reddit';
 import { runWeekly } from '../lib/weeklyCore';
 import type { BackOn, PriceHit, StopHit } from '../lib/extraAlerts';
 import { runBrief } from '../lib/briefCore';
+import { newsSourceStatus } from '../lib/newsSources';
 import type { Brief } from '../../src/lib/brief';
 import { textEmailParams } from '../../src/lib/emailParams';
 
@@ -41,6 +42,7 @@ export default async (req: Request): Promise<Response> => {
         lastRun: await readServer<string | null>('lastRun', null),
         log: await readServer<ServerLogEntry[]>('log', []),
         ready: { ai: !!process.env.ANTHROPIC_API_KEY, email: serverEmailReady(), push: pushReady(), reddit: redditReady() },
+        sources: newsSourceStatus(),
         vapidPublicKey: process.env.VAPID_PUBLIC_KEY ?? null,
         devices: (await getSubscriptions()).length,
         phones: (await getFcmTokens()).length,

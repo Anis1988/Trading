@@ -12,7 +12,7 @@ import {
   alertAction, canPromptInstall, currentSubscription, disablePush, enablePush, getAlertStatus, isIos, isStandalone, onInstallAvailable, promptInstall, pushSupported,
   type AlertStatus,
 } from '../lib/alerts';
-import { ActionChip, Change, Field, Icon, Section, Seg, Toggle } from '../components/ui';
+import { ActionChip, Change, Field, Icon, Ready, Section, Seg, Toggle } from '../components/ui';
 import { StrictnessSection } from '../components/Strictness';
 import { FidelityImport } from '../components/FidelityImport';
 import { StopWatchPanel } from '../components/StopWatch';
@@ -21,11 +21,6 @@ import { useInsights } from '../lib/useInsights';
 import { AI_RULE, AUTO_DOWN, AUTO_RULES, LOCKED, PRESETS, resolveRules } from '../lib/strictness';
 import { OPT_RULES } from '../lib/options';
 
-const Ready = ({ ok, label }: { ok: boolean; label: string }) => (
-  <span className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] ${ok ? 'border-emerald-300/40 text-emerald-200' : 'border-white/15 text-slate-400'}`}>
-    {ok ? '✓' : '○'} {label}
-  </span>
-);
 
 export function Settings() {
   const st = useStore();
@@ -350,6 +345,12 @@ export function Settings() {
                 <Ready ok={!!status.ready.reddit} label="Reddit" />
                 <span className="text-slate-500">{status.lastRun ? `Last check ${new Date(status.lastRun).toLocaleString()}` : 'No background check yet'}</span>
               </div>
+              {!!status.sources?.length && (
+                <div className="flex flex-wrap items-center gap-1.5" title="Grey ones need a free key in Netlify (see the Guide: Where the news comes from)">
+                  <span className="text-slate-500">News</span>
+                  {status.sources.map((x) => <Ready key={x.name} ok={x.on} label={x.name} />)}
+                </div>
+              )}
               {status.log.slice(0, 4).map((l, i) => <p key={i} className={l.level === 'error' ? 'text-red-300' : l.level === 'warn' ? 'text-amber-200' : 'text-slate-400'}>{new Date(l.ts).toLocaleTimeString()} · {l.msg}</p>)}
             </div>
           )}
