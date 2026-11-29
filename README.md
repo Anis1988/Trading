@@ -52,7 +52,7 @@ git push -u origin main
 | `ANTHROPIC_API_KEY` | for AI review | **Server-only** (functions). Never reaches the browser |
 | `REVIEW_MODEL` | optional | Default `claude-opus-5-5`; set `claude-sonnet-5-5` for faster/cheaper reviews |
 | `FINNHUB_KEY` | optional | **Server-only**. Adds Finnhub company news |
-| `SEC_CONTACT_EMAIL` | recommended | **Server-only**. Contact email sent to sec.gov in the User-Agent (SEC's fair-access rule) for the free 8-K filings feed |
+| `SEC_CONTACT_EMAIL` | recommended | **Server-only**. Contact email sent to sec.gov in the User-Agent (SEC's fair-access rule) for the free 8-K filings feed. Without it sec.gov answers 403, so the feed is skipped |
 | `APP_ACCESS_TOKEN` | required for sync & background alerts | **Server-only**. `/api/*` requires it; enter it in Settings -> Sync & access |
 | `EMAILJS_PRIVATE_KEY` | for background alerts / weekly email | **Server-only**. EmailJS -> Account -> API keys -> Private key. Also tick *Allow EmailJS API for non-browser applications* (Account -> Security) |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | for notifications | **Server-only**. Generate once with `npx web-push generate-vapid-keys` |

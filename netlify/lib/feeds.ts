@@ -100,7 +100,10 @@ const ITEMS: Record<string, string> = {
  * within days of a major event. SEC asks for a contact in the User-Agent: set SEC_CONTACT_EMAIL in Netlify.
  */
 export async function secFilings(symbol: string): Promise<ServerHeadline[]> {
-  const ua = `TradingAssistant/1.0 personal use${process.env.SEC_CONTACT_EMAIL ? ` ${process.env.SEC_CONTACT_EMAIL}` : ''}`;
+  // Without a contact sec.gov answers 403 ("undeclared automated tool") to every request: skip quietly instead.
+  const contact = process.env.SEC_CONTACT_EMAIL?.trim();
+  if (!contact) return [];
+  const ua = `TradingAssistant/1.0 ${contact}`;
   const res = await fetch(`https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${encodeURIComponent(symbol)}&type=8-K&dateb=&owner=include&count=10&output=atom`, {
     headers: { 'User-Agent': ua, Accept: 'application/atom+xml' },
     signal: AbortSignal.timeout(8000),
