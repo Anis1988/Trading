@@ -177,11 +177,12 @@ export function Guide() {
               <li><b>Finnhub</b>: company news from Reuters, MarketWatch, Seeking Alpha and others.</li>
               <li><b>SEC filings</b>: official announcements the company <i>must</i> file with the US government within days of a big event (results, a boss leaving, layoffs, a big deal, bankruptcy). Never rumour, and often out before the articles. The app turns the form's codes into plain words. The government asks who is asking, so this one only runs once a contact email is saved on the server.</li>
               <li><b>Extras</b> (each needs a free key saved on the server; without it, it is simply skipped): <b>Alpha Vantage</b>, <b>Marketaux</b>, <b>Polygon</b> and <b>GNews</b> add more newspapers and finance sites. Their free plans only allow a few checks a day, so the app saves their answers for a few hours and asks again later.</li>
+              <li><b>Web search</b> (Brave, Tavily or Exa, free key): not used for every check, only right before an AI check, to look for anything fresh about that one stock.</li>
             </ul>
             <Example caption="Settings → Alerts & email shows which sources are on. ✓ = working, ○ = needs its free key.">
               <div className="flex flex-wrap items-center gap-1.5 text-xs">
                 <span className="text-slate-500">News</span>
-                {[['Yahoo Finance', true], ['Google News', true], ['Nasdaq', true], ['SEC filings', true], ['Finnhub', true], ['Alpha Vantage', false], ['Marketaux', false], ['Polygon', false], ['GNews', false]].map(([n, ok]) => <Ready key={String(n)} ok={!!ok} label={String(n)} />)}
+                {[['Yahoo Finance', true], ['Google News', true], ['Nasdaq', true], ['SEC filings', true], ['Finnhub', true], ['Alpha Vantage', false], ['Marketaux', false], ['Polygon', false], ['GNews', false], ['Web search', false]].map(([n, ok]) => <Ready key={String(n)} ok={!!ok} label={String(n)} />)}
               </div>
             </Example>
             <Example caption="An official filing in the news list. Bad ones (restatement, bankruptcy, delisting warning) count strongly against a BUY.">
@@ -326,6 +327,7 @@ export function Guide() {
             <ul className="grid gap-1.5 text-sm text-slate-300 sm:grid-cols-2">
               {[
                 ['📰', 'The headlines about the stock (titles, up to 15), with official SEC filings marked as reliable facts'],
+                ['🔎', 'Only if a web search key is saved on the server: up to 5 fresh web results about the stock from the last few days, found just before the check (at most 30 searches a day, kept 3 hours)'],
                 ['💲', 'Today\'s price and the last few days'],
                 ['📈', 'The 6-month trend: 1 and 3-month change, 50-day average, overheated or not'],
                 ['🏁', 'Whether the stock is beating the whole market or just riding it'],

@@ -56,6 +56,7 @@ git push -u origin main
 | `MARKETAUX_API_KEY` | optional | **Server-only**. Marketaux news, one call for all stocks. Free 100 calls/day: https://www.marketaux.com/register. Cached 30 min |
 | `POLYGON_API_KEY` (or `MASSIVE_API_KEY`) | optional | **Server-only**. Polygon.io / Massive news. Free 5 calls/min: https://polygon.io/dashboard/signup. Cached 1 h per stock |
 | `GNEWS_API_KEY` | optional | **Server-only**. GNews search by company name. Free 100 calls/day: https://gnews.io/register. Cached 2 h per stock |
+| `BRAVE_SEARCH_API_KEY` or `TAVILY_API_KEY` or `EXA_API_KEY` | optional | **Server-only**. "Search the web for this ticker": just before an AI check, up to 5 fresh web results about that stock go to Claude as extra (untrusted) context. First key set wins. Max 30 searches/day, cached 3 h per stock; skipped when the AI limit is reached or Stop is on. Keys: https://brave.com/search/api/ · https://app.tavily.com · https://dashboard.exa.ai |
 | `SEC_CONTACT_EMAIL` | recommended | **Server-only**. Contact email sent to sec.gov in the User-Agent (SEC's fair-access rule) for the free 8-K filings feed. Without it sec.gov answers 403, so the feed is skipped |
 | `APP_ACCESS_TOKEN` | required for sync & background alerts | **Server-only**. `/api/*` requires it; enter it in Settings -> Sync & access |
 | `EMAILJS_PRIVATE_KEY` | for background alerts / weekly email | **Server-only**. EmailJS -> Account -> API keys -> Private key. Also tick *Allow EmailJS API for non-browser applications* (Account -> Security) |

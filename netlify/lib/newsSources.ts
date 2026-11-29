@@ -178,6 +178,69 @@ async function marketauxNews(symbols: string[], key: string): Promise<ServerHead
   ];
 }
 
+/* ---------- 🔎 Search the web for this ticker (Brave / Tavily / Exa): only for a stock that is about to get an AI check ---------- */
+
+/** The web search in use: the first key set of BRAVE_SEARCH_API_KEY, TAVILY_API_KEY, EXA_API_KEY. */
+export function webSearchProvider(): { name: 'Brave' | 'Tavily' | 'Exa'; key: string } | null {
+  const b = env('BRAVE_SEARCH_API_KEY', 'BRAVE_API_KEY');
+  if (b) return { name: 'Brave', key: b };
+  const t = env('TAVILY_API_KEY');
+  if (t) return { name: 'Tavily', key: t };
+  const e = env('EXA_API_KEY');
+  return e ? { name: 'Exa', key: e } : null;
+}
+
+const hostOf = (u: string) => {
+  try {
+    return new URL(u).hostname.replace(/^www\./, '');
+  } catch {
+    return 'web';
+  }
+};
+
+/**
+ * Fresh web results about one stock (last few days), as headlines marked "Web: site". Cached 3 h per stock and at most
+ * 30 searches a day (free plans are monthly). No key, over the limit or an error = an empty list, never a failure.
+ */
+export async function webSearch(symbol: string): Promise<ServerHeadline[]> {
+  const p = webSearchProvider();
+  if (!p) return [];
+  const ttl = 3 * 3600_000;
+  try {
+    const prof = await profiles([symbol]).catch(() => ({}) as Record<string, Profile>);
+    if (!(await isFresh(`web-${symbol}`, ttl)) && !(await takeQuota('web', 1, 30, 'day'))) return [];
+    const list = await cachedKey(`web-${symbol}`, ttl, async (): Promise<ServerHeadline[]> => {
+      const name = prof[symbol]?.name;
+      const q = `${name ? `${name} (${symbol})` : symbol} stock news`;
+      const since = new Date(Date.now() - 3 * 86400_000).toISOString();
+      const row = (title: unknown, url: unknown, when: unknown): ServerHeadline => ({
+        id: `web:${cut(url)}`, title: cut(title), url: cut(url, 1000), source: `Web: ${hostOf(String(url ?? ''))}`.slice(0, 80), publishedAt: iso(when ?? Date.now()), symbol,
+      });
+      if (p.name === 'Brave') {
+        const j = await getJson<{ results?: any[] }>(`https://api.search.brave.com/res/v1/news/search?q=${encodeURIComponent(q)}&count=10&freshness=pw&country=us&search_lang=en`, {
+          headers: { Accept: 'application/json', 'X-Subscription-Token': p.key },
+        });
+        return (j.results ?? []).map((r) => row(r.title, r.url, r.page_age));
+      }
+      if (p.name === 'Tavily') {
+        const j = await getJson<{ results?: any[] }>('https://api.tavily.com/search', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${p.key}` },
+          body: JSON.stringify({ query: q, topic: 'news', days: 3, max_results: 8 }),
+        });
+        return (j.results ?? []).map((r) => row(r.title, r.url, r.published_date));
+      }
+      const j = await getJson<{ results?: any[] }>('https://api.exa.ai/search', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': p.key },
+        body: JSON.stringify({ query: q, type: 'auto', category: 'news', numResults: 8, startPublishedDate: since }),
+      });
+      return (j.results ?? []).map((r) => row(r.title, r.url, r.publishedDate));
+    });
+    return mergeHeadlines([list], prof).slice(0, 5);
+  } catch {
+    return [];
+  }
+}
+
 /** Which news sources are switched on (for Settings). Never shows a key. */
 export function newsSourceStatus(): { name: string; on: boolean; env?: string }[] {
   return [
@@ -190,6 +253,7 @@ export function newsSourceStatus(): { name: string; on: boolean; env?: string }[
     { name: 'Marketaux', on: !!env('MARKETAUX_API_KEY'), env: 'MARKETAUX_API_KEY' },
     { name: 'Polygon', on: !!env('POLYGON_API_KEY', 'MASSIVE_API_KEY'), env: 'POLYGON_API_KEY' },
     { name: 'GNews', on: !!env('GNEWS_API_KEY'), env: 'GNEWS_API_KEY' },
+    { name: `Web search${webSearchProvider() ? ` (${webSearchProvider()!.name})` : ''}`, on: !!webSearchProvider(), env: 'BRAVE_SEARCH_API_KEY' },
   ];
 }
 
