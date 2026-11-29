@@ -1,15 +1,15 @@
 import type { Headline, HistoryItem, ScoreEntry, Settings, Signal } from '../../src/types';
 import { rulesOf, sizeQty } from '../../src/lib/strictness';
-import { generateSignals } from '../../src/lib/signals';
+import { generateSignals, storyKey } from '../../src/lib/signals';
 import { planOrder, formatInstruction } from '../../src/lib/instructions';
 import { computeRisk, stopPctFor } from '../../src/lib/risk';
 import { tradeEmailParams } from '../../src/lib/emailParams';
 import { uid } from '../../src/lib/util';
-import { finnhubNews, googleNews, nasdaqNews, secFilings, yahooHistory, yahooNews, type ServerHeadline } from './feeds';
+import { yahooHistory } from './feeds';
+import { collectNews } from './newsSources';
 import { analyze, type Analysis } from '../../src/lib/trend';
 import { TREND_CHECK_EVERY_MS, trendSellSignals } from '../../src/lib/trendSignals';
 import { reviewTrade } from './reviewCore';
-import { isAbout, profiles } from './relevance';
 import { sendServerEmail, serverEmailReady } from './mailer';
 import { pushAll } from './push';
 import { BACK_ON_EVERY_MS, checkBackOn, checkPriceAlerts, checkStops } from './extraAlerts';
@@ -83,17 +83,14 @@ export async function runWatch(opts: { force?: boolean } = {}): Promise<WatchRes
 
     // 1. fresh news only (not seen before, not older than 24h)
     const seen = new Set(await readServer<string[]>('seen', []));
-    const key = process.env.FINNHUB_KEY;
-    const prof = await profiles(symbols).catch(() => ({}) as Awaited<ReturnType<typeof profiles>>);
-    // Finnhub's free plan refuses funds (HTTP 403), so only ask it about companies.
-    const jobs = symbols.flatMap((sym) => [yahooNews(sym), googleNews(sym), nasdaqNews(sym), secFilings(sym), ...(key && !prof[sym]?.etf ? [finnhubNews(sym, key)] : [])]);
-    // Only headlines really about the stock: a feed searched for VTI also returns stories about other companies.
-    const got = (await Promise.allSettled(jobs)).flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
-      .filter((h) => isAbout(h.title, h.symbol, prof[h.symbol])) as ServerHeadline[];
+    // Every source switched on; only headlines really about the stock, the same story once.
+    const { headlines: got } = await collectNews(symbols);
     const cutoff = Date.now() - MAX_AGE_MS;
-    const fresh: Headline[] = got.filter((h) => !seen.has(h.id) && new Date(h.publishedAt).getTime() >= cutoff);
-    got.forEach((h) => seen.add(h.id));
-    await writeServer('seen', [...seen].slice(-3000));
+    // A story is "seen" by its id and by its words, so the same story arriving later from another feed is not new.
+    const story = (h: Headline) => `${h.symbol}|${storyKey(h.title)}`;
+    const fresh: Headline[] = got.filter((h) => !seen.has(h.id) && !seen.has(story(h)) && new Date(h.publishedAt).getTime() >= cutoff);
+    got.forEach((h) => (seen.add(h.id), seen.add(story(h))));
+    await writeServer('seen', [...seen].slice(-5000));
 
     // 2. signals (6h cooldown against what the server already sent)
     const previous = await readServer<Signal[]>('signals', []);

@@ -22,17 +22,35 @@ export function sentimentScore(text: string): number {
   return words.reduce((a, w) => a + (LEXICON[w] ?? 0), 0);
 }
 
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Longest first, whole words with the usual endings (surge → surges, surged, surging). A longer phrase that matched
+// hides the words inside it, so "upgraded" counts once (not also as "upgrade") and "disapproval" is not "approval".
+const KEY_RES = Object.keys(KEYWORDS)
+  .sort((a, b) => b.length - a.length)
+  .map((k) => [k, new RegExp(`(^|[^a-z])${k.endsWith('e') ? `${esc(k.slice(0, -1))}(?:e|es|ed|ing)` : `${esc(k)}(?:s|es|ed|ing)?`}(?=[^a-z]|$)`)] as const);
+
 export function keywordScore(text: string): { score: number; hits: string[] } {
-  const t = text.toLowerCase();
+  let t = text.toLowerCase();
   let score = 0;
   const hits: string[] = [];
-  for (const [k, w] of Object.entries(KEYWORDS)) {
-    if (t.includes(k)) {
-      score += w;
-      hits.push(k);
-    }
+  for (const [k, re] of KEY_RES) {
+    const m = re.exec(t);
+    if (!m) continue;
+    score += KEYWORDS[k];
+    hits.push(k);
+    t = t.slice(0, m.index) + ' '.repeat(m[0].length) + t.slice(m.index + m[0].length);
   }
   return { score, hits };
+}
+
+/** Same story from different feeds: "Apple beats estimates - Reuters" and "Apple Beats Estimates" are one headline. */
+export function storyKey(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/\s+[-–—|]\s+[^-–—|]{2,40}$/, '') // Google News adds " - Publisher"
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .slice(0, 140);
 }
 
 export function isDuplicate(existing: Signal[], symbol: string, side: string, cooldownMs = 6 * 3600_000): boolean {
@@ -60,7 +78,9 @@ export function generateSignals(headlines: Headline[], symbols: string[], o: Eng
   const cooldown = o.cooldownMs ?? 6 * 3600_000;
   const out: Signal[] = [];
   for (const symbol of symbols) {
-    const rel = headlines.filter((h) => mentions(h, symbol));
+    const stories = new Set<string>();
+    // The same story from two feeds counts once (otherwise three copies of one headline triple its weight).
+    const rel = headlines.filter((h) => mentions(h, symbol) && !stories.has(storyKey(h.title)) && (stories.add(storyKey(h.title)), true));
     if (!rel.length) continue;
     let total = 0;
     const reasons: { w: number; text: string; url: string }[] = [];
