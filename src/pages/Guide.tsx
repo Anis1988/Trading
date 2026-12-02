@@ -22,6 +22,7 @@ import { coveredCall, estimateChain, type OptionIdea } from '../lib/options';
 import { simulate } from '../lib/whatif';
 import { SimLimits, WhatIfReport } from '../components/WhatIf';
 import { DividendCard } from '../components/Dividends';
+import { KeyRows } from '../components/Keys';
 import type { DivInfo } from '../lib/dividends';
 
 /* Made-up prices for the What if example: a stock that climbs for months, then falls 30%, and a calmer S&P 500. */
@@ -193,6 +194,18 @@ export function Guide() {
             </Example>
             <P>The same story from two places only counts once. If a source is down or blocks the app, it is skipped and the others still work.</P>
             <P>A headline only counts for a stock if it names the stock (its ticker, like AAPL, or its company name, like Apple). News sites mix in general market stories about other companies; those are left out. For a fund like VTI or SPY, only headlines that name the fund count, so most of its signals come from its price trend instead.</P>
+          </Section>
+
+          <Section title="🗝️ Keys on the server" subtitle="Which extras are switched on" icon={Icon.today}>
+            <P>Some parts need a key from another website (most are free). Keys are saved only in Netlify, never in the app. Settings → 🗝️ Keys on the server lists every one: <b>✓ Set up</b> or <b>○ Missing</b>, what it is for, its name in Netlify, and a <b>Get key</b> link. The app only learns whether a key is there, never the key itself.</P>
+            <Example caption="Part of the list (made-up example; the button does nothing here).">
+              <KeyRows demo keys={[
+                { name: 'Finnhub', env: ['FINNHUB_KEY', 'FINNHUB_API_KEY'], any: true, for: '📰 Company news, earnings dates, analysts, finances, insiders', url: '#', set: true },
+                { name: 'Alpha Vantage', env: ['ALPHAVANTAGE_API_KEY'], for: '📰 More news with mood scores; backup earnings dates', url: '#', set: false },
+                { name: 'Web search', env: ['BRAVE_SEARCH_API_KEY', 'TAVILY_API_KEY', 'EXA_API_KEY'], any: true, for: '🔎 Fresh web results right before an AI check (any one of Brave, Tavily or Exa)', url: '#', set: false },
+              ]} />
+            </Example>
+            <P>To add one: open Netlify → your site → Site configuration → Environment variables, add the name and the key, then redeploy. Missing ones are simply skipped.</P>
           </Section>
 
           <Section title="The 5 words" subtitle="BUY · SELL · HOLD · WAIT · SKIP" icon={Icon.today}>

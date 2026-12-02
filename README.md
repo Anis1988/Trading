@@ -63,6 +63,8 @@ git push -u origin main
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | for notifications | **Server-only**. Generate once with `npx web-push generate-vapid-keys` |
 | `VAPID_SUBJECT` | optional | `mailto:you@example.com` (contact for the push service) |
 
+Settings -> 🗝️ Keys on the server lists every key with ✓ Set up / ○ Missing, what it is for, its env var name(s) and a Get key link (from `GET /api/alerts` `keys`, `netlify/lib/keys.ts`; only set-or-not leaves the server, never a value). Add new keys there.
+
 The server-only variables are read only by the Netlify functions at runtime and are **not** compiled into the bundle. Set them in Netlify (or `.env` for `npm run dev:full`).
 
 (The spec's optional webhook URL is intentionally not implemented: a client-side webhook would be another public secret.)

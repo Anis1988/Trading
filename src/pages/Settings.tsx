@@ -16,6 +16,7 @@ import { ActionChip, Change, Field, Icon, Ready, Section, Seg, Toggle } from '..
 import { StrictnessSection } from '../components/Strictness';
 import { FidelityImport } from '../components/FidelityImport';
 import { StopWatchPanel } from '../components/StopWatch';
+import { KeyRows } from '../components/Keys';
 import { useStopSeries } from '../lib/useStopSeries';
 import { useInsights } from '../lib/useInsights';
 import { AI_RULE, AUTO_DOWN, AUTO_RULES, LOCKED, PRESETS, resolveRules } from '../lib/strictness';
@@ -420,6 +421,16 @@ export function Settings() {
         <p className={`text-sm ${st.syncStatus === 'error' ? 'text-red-300' : st.syncStatus === 'ok' ? 'text-emerald-300' : 'text-slate-400'}`}>
           {st.syncStatus === 'off' ? 'Sync is off.' : st.syncStatus === 'ok' ? `✓ ${st.syncMessage} (${new Date(st.lastSync).toLocaleTimeString()})` : st.syncStatus === 'error' ? `✕ ${st.syncMessage}` : 'Syncing…'}
         </p>
+      </Section>
+
+      {/* ---------------- keys on the server ---------------- */}
+      <Section
+        title="🗝️ Keys on the server"
+        subtitle={status?.keys ? `${status.keys.filter((k) => k.set).length} of ${status.keys.length} set up · only "set or not" is shown, never a key` : 'Which keys are saved in Netlify'}
+        icon={Icon.shield}
+      >
+        <p className="mb-1 text-xs text-slate-400">Keys live only in Netlify (Site configuration → Environment variables); add one there, then redeploy. Everything marked 📰 or 🔎 is optional and free.</p>
+        {status?.keys ? <KeyRows keys={status.keys} /> : <p className="text-xs text-amber-200">{statusErr || 'Enter your access code in Sync & access to see this.'}</p>}
       </Section>
 
       {/* ---------------- advanced ---------------- */}

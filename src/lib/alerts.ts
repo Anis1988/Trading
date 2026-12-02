@@ -1,11 +1,15 @@
 import { call } from './api';
 import type { Brief } from './brief';
 
+/** One key the server can use (🗝️ Settings → Keys on the server): only whether it is set, never its value. */
+export interface KeyState { name: string; env: string[]; any?: boolean; for: string; url: string; set: boolean } // any: one of the env vars is enough
+
 export interface AlertStatus {
   lastRun: string | null;
   log: { ts: string; level: 'info' | 'warn' | 'error'; msg: string }[];
   ready: { ai: boolean; email: boolean; push: boolean; reddit?: boolean };
   sources?: { name: string; on: boolean; env?: string }[]; // news sources switched on (server keys set)
+  keys?: KeyState[]; // 🗝️ every key the server can use: set or not
   vapidPublicKey: string | null;
   devices: number;
   phones?: number; // Android app phones that get notifications
