@@ -110,6 +110,7 @@ Without a backend, **the variables in the first table (`NETLIFY_MCP_*`, `EMAILJS
 
 ### EmailJS template
 Create a template with these variables: `to_email`, `subject`, `action`, `symbol`, `quantity`, `order_type`, `limit_price`, `reason`, `confidence`, `timestamp`, `note`, `instructions`. Set "To email" to `{{to_email}}`. The `note` is: *After execution, update the app by marking this instruction as executed and add order id and executed price.*
+Recommended template: Subject `{{subject}}`, From name `{{from_name}}`, Content `{{message}}` (the full alert text). The app also sends `title`, `name`, `email` and `time`, so EmailJS's stock "Contact Us" template shows the alert in its subject and "Trading Assistant" as the sender instead of a blank.
 
 ### MCP contract
 `POST <endpoint>` with `Authorization: Bearer <key>` and `X-API-Key: <key>`; body `{headlines:[{title,url,source,publishedAt,symbol}], symbols, context}`.
