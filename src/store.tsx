@@ -10,7 +10,7 @@ import { callMcp } from './lib/mcp';
 import { sendTradeEmail } from './lib/email';
 import { formatInstruction, planOrder } from './lib/instructions';
 import { Poller } from './lib/poller';
-import { computeRisk, stopPctFor } from './lib/risk';
+import { buyStopPct, computeRisk } from './lib/risk';
 import { fetchTrendSeries } from './lib/api';
 import { analyze, type Analysis } from './lib/trend';
 import { TREND_CHECK_EVERY_MS, trendSellSignals } from './lib/trendSignals';
@@ -261,7 +261,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const qty = r.suggestedQty && r.suggestedQty > 0 ? r.suggestedQty : sig.qty;
       if (qty !== sig.qty) log('info', `${sig.symbol}: quantity changed ${sig.qty} -> ${qty} to match what you own.`);
       const st = ref.current.settings;
-      const risk0 = computeRisk(sig.side, r.price, st.riskPerTrade, stopPctFor(r.volPct, st.stopLossPct, st.smartStop));
+      const risk0 = computeRisk(sig.side, r.price, st.riskPerTrade, buyStopPct(sig.symbol, r.volPct, st));
       // 🎚️ Shares follow the level the review used (Risky buys smaller).
       const risk = risk0 ? { ...risk0, suggestedQty: sizeQty(risk0.suggestedQty, rulesOf(r.level, st)) } : null;
       patchSignal(sig.id, { review: r, reviewStatus: undefined, qty, entryPrice: r.price, stopPrice: risk?.stop, suggestedQty: risk?.suggestedQty });

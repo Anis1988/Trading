@@ -16,6 +16,7 @@ import { ActionChip, Change, Field, Icon, Section, Seg, Toggle } from '../compon
 import { StrictnessSection } from '../components/Strictness';
 import { FidelityImport } from '../components/FidelityImport';
 import { StopWatchPanel } from '../components/StopWatch';
+import { stopSettings } from '../lib/stopWatch';
 import { useStopSeries } from '../lib/useStopSeries';
 import { useInsights } from '../lib/useInsights';
 import { AI_RULE, AUTO_DOWN, AUTO_RULES, LOCKED, PRESETS, resolveRules } from '../lib/strictness';
@@ -247,10 +248,15 @@ export function Settings() {
       {/* ---------------- risk ---------------- */}
       <StrictnessSection />
 
-      <Section title="Risk & orders" subtitle={`Risk ${'$' + s.riskPerTrade} per trade · stop-loss ${s.smartStop ? 'smart' : s.stopLossPct + '%'}`} icon={Icon.shield}>
+      <Section title="Risk & orders" subtitle={`Risk ${'$' + s.riskPerTrade} per trade · stop-loss ${stopSettings(s).on ? stopSettings(s).pct + '% (stop-loss watch)' : s.smartStop ? 'smart' : s.stopLossPct + '%'}`} icon={Icon.shield}>
         <Field label="Most I want to lose on one trade ($)" hint="Used to suggest how many shares to buy.">
           <input className="input w-28" type="number" min={1} value={s.riskPerTrade} onChange={(e) => update({ riskPerTrade: Math.max(1, Number(e.target.value) || 100) })} />
         </Field>
+        {stopSettings(s).on && (
+          <p className="rounded-lg border border-cyan-300/30 bg-cyan-400/10 px-2 py-1.5 text-xs text-cyan-100">
+            Your 🛑 stop-loss watch is on, so every BUY uses its stop ({stopSettings(s).pct}%, or a stock's own %) and suggests shares so that a fall to that stop loses about {'$' + s.riskPerTrade}. The two stop-loss settings below only count when the watch is off.
+          </p>
+        )}
         <Field label="Smart stop-loss" hint="Sized to each stock's normal daily moves (2.5× a typical day, 3–15%). Off = the fixed % below.">
           <Toggle on={s.smartStop} onChange={(v) => update({ smartStop: v })} label="Smart stop-loss" />
         </Field>

@@ -3,7 +3,7 @@ import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
 import { yahooHistory, yahooQuote, type Quote } from './feeds';
 import { analyze } from '../../src/lib/trend';
-import { computeRisk, dailyVolPct, stopPctFor } from '../../src/lib/risk';
+import { buyStopPct, computeRisk, dailyVolPct } from '../../src/lib/risk';
 import { shareAfterBuy } from '../../src/lib/concentration';
 import { RULE_LABEL, buyWait, type WaitRule } from '../../src/lib/waitRules';
 import { AI_RULE, resolveRules, sizeQty, trendBuy, type Level, type Preset, type Rules } from '../../src/lib/strictness';
@@ -175,7 +175,7 @@ export async function reviewTrade({ signal, headlines, holdings, risk }: ReviewI
   const share = signal.side === 'BUY' && price ? shareAfterBuy(signal.symbol, signal.qty, price, holdings, risk?.cash) : null;
   const portfolioLine =
     share !== null ? `After this buy, ${signal.symbol} would be about ${share.toFixed(0)}% of the user's money (information only).` : '';
-  const stopPct = risk && price ? stopPctFor(priceInfo?.volPct, risk.stopLossPct, risk.smartStop) : null;
+  const stopPct = risk && price ? buyStopPct(signal.symbol, priceInfo?.volPct, risk) : null;
   const sized0 = risk && price && stopPct ? computeRisk('BUY', price, risk.riskPerTrade, stopPct) : null;
   const sized = sized0 ? { ...sized0, suggestedQty: sizeQty(sized0.suggestedQty, lv.rules, trend ? trendBuy(trend, lv.rules).half : false) } : null;
   const riskLine =
