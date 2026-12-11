@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useStore } from '../store';
 import { fetchIdeaPicks, fetchScan, type Recommendation, type ScanResult } from '../lib/api';
 import { ideaToAnalysis, isBuyIdea, reasonsFor, type Idea } from '../lib/picks';
-import { computeRisk, dailyVolPct, stopPctFor } from '../lib/risk';
+import { buyStopPct, computeRisk, dailyVolPct } from '../lib/risk';
 import { useInsights } from '../lib/useInsights';
 import { EarningsBadge, InsightLines, VsMarketLine } from '../components/Insight';
 import { vsMarket } from '../lib/relative';
@@ -223,7 +223,7 @@ function StockIdeas({ goTo }: { goTo?: (tab: 'Settings') => void }) {
         {buys.map((i, rank) => {
           const a = ideaToAnalysis(i);
           const reasons = reasonsFor(a, i.newsNet, i.headline);
-          const stopPct = stopPctFor(dailyVolPct(i.closes), settings.stopLossPct, settings.smartStop);
+          const stopPct = buyStopPct(i.symbol, dailyVolPct(i.closes), settings);
           const base = computeRisk('BUY', i.price, settings.riskPerTrade, stopPct);
           // 🎚️ Shares follow the level (Risky buys smaller; "Buy half now" halves it again).
           const half = trendBuy(a, level.rules).half;

@@ -1,7 +1,7 @@
 import type { PriceAlert, ScoreEntry, Settings } from '../../src/types';
 import { PRESETS, resolveRules, sizeQty, type Rules } from '../../src/lib/strictness';
 import { analyze, type Analysis } from '../../src/lib/trend';
-import { computeRisk, dailyVolPct, stopPctFor } from '../../src/lib/risk';
+import { buyStopPct, computeRisk, dailyVolPct } from '../../src/lib/risk';
 import { buyWait, type WaitRule } from '../../src/lib/waitRules';
 import { yahooHistory, yahooQuote } from './feeds';
 import { getInsights, getMarket } from './insights';
@@ -64,7 +64,7 @@ const pct = (n: number) => `${n > 0 ? '+' : ''}${n}%`;
 
 /** The "BUY is back on" email: which stock, buy what, why it waited, what changed, the trend and a safe size. */
 export function backOnText(e: ScoreEntry, a: Analysis, ownedShares: number | undefined, s: Partial<Settings>, closes: number[], rules: Rules = PRESETS.balanced): string {
-  const stopPct = stopPctFor(dailyVolPct(closes), s.stopLossPct ?? 5, s.smartStop ?? true);
+  const stopPct = buyStopPct(e.symbol, dailyVolPct(closes), s);
   const risk0 = computeRisk('BUY', a.price, s.riskPerTrade ?? 100, stopPct);
   // 🎚️ Shares follow the level in use (Risky buys smaller; "Buy half now" halves it again).
   const risk = risk0 ? { ...risk0, suggestedQty: sizeQty(risk0.suggestedQty, rules, a.half) } : null;
@@ -120,11 +120,28 @@ export async function checkBackOn(s: Partial<Settings>, scoreLog: ScoreEntry[], 
 
 export interface StopHit { at: string; price: number; stop: number }
 
+/** When the app last told you to get out of a stock (stop-loss warning or SELL alert): when, and at what price. */
+export interface Told { at: string; price: number }
+export const QUIET_DAYS = 7; // after a warning, stay quiet about the same stock for a week...
+export const FURTHER_DROP = 10; // ...unless it falls another 10% below the price of that warning
+
+/** Already told: within a week, and the price has not fallen another 10% since (no price known = still told). */
+export function stillTold(t: Told | undefined, price: number | undefined, now = Date.now()): boolean {
+  if (!t) return false;
+  if (now - Date.parse(t.at) >= QUIET_DAYS * 86400_000) return false;
+  return !(price && price <= t.price * (1 - FURTHER_DROP / 100));
+}
+
+/** The newer of two "told" records. */
+export const newerTold = (a?: Told, b?: Told): Told | undefined => (!a ? b : !b ? a : a.at >= b.at ? a : b);
+
 /**
  * 🛑 Stop-loss watch: a stock you own fell to its stop (below what you paid, or below its highest close since you bought).
- * One warning per stock; it re-arms when the price climbs back 3% above the stop. Never an order.
+ * A warning when it gets there, then a reminder while it stays below: after another 10% fall or once a week, whichever
+ * comes first. It re-arms when the price climbs back 3% above the stop. Never an order.
+ * Returns the warnings sent and who was warned when (so a SELL alert in the same run doesn't repeat it).
  */
-export async function checkStops(s: Partial<Settings>, notify: Notify, say: Say): Promise<number> {
+export async function checkStops(s: Partial<Settings>, notify: Notify, say: Say): Promise<{ sent: number; fired: Record<string, StopHit> }> {
   const sw = stopSettings(s);
   const holdings = (s.holdings ?? []).slice(0, 20);
   const fired = await readServer<Record<string, StopHit>>('stopFired', {});
@@ -138,19 +155,25 @@ export async function checkStops(s: Partial<Settings>, notify: Notify, say: Say)
       if (!q?.price || (trail && !hist)) continue;
       const l = stopFor(h, q.price, sw, hist?.dates, hist?.closes);
       if (!l) continue;
-      if (fired[h.symbol]) {
-        if (q.price > l.stop * 1.03) delete fired[h.symbol]; // back above: watch again
+      const prev = fired[h.symbol];
+      if (prev && q.price > l.stop * 1.03) {
+        delete fired[h.symbol]; // back above: watch again
         continue;
       }
       if (!l.hit) continue;
+      // Still below after a warning: remind after another 10% fall or a week, not every hour.
+      if (prev && stillTold(prev, q.price)) continue;
       const site = process.env.URL ?? '';
+      const fell = prev ? Math.round((1 - q.price / prev.price) * 1000) / 10 : 0;
       const body = [
-        `${h.symbol} is $${q.price}, at or below your stop-loss of $${l.stop} (${stopWhy(l, h)}).`,
+        prev
+          ? `${h.symbol} is $${q.price}, still below your stop-loss of $${l.stop} (${stopWhy(l, h)}). ${fell >= FURTHER_DROP ? `It fell another ${fell}% since my last warning on ${day(prev.at)} ($${prev.price}).` : `My last warning was on ${day(prev.at)}, at $${prev.price}.`}`
+          : `${h.symbol} is $${q.price}, at or below your stop-loss of $${l.stop} (${stopWhy(l, h)}).`,
         `You own ${h.shares} shares${h.avgCost ? `, paid $${h.avgCost}` : ''}: ${q.price >= h.avgCost ? 'still a gain' : 'a loss'} of about $${Math.abs(Math.round((q.price - h.avgCost) * h.shares)).toLocaleString('en-US')}.`,
         '',
-        `This is a warning, not an order: the app never sells. If you want out, sell in Fidelity. If you keep it, the watch starts again once it climbs back above $${Math.round(l.stop * 1.03 * 100) / 100}.${site ? `\n${site}` : ''}`,
+        `This is a warning, not an order: the app never sells. If you want out, sell in Fidelity. If you keep it, I'll remind you if it falls another ${FURTHER_DROP}% or in a week, and the watch starts again once it climbs back above $${Math.round(l.stop * 1.03 * 100) / 100}.${site ? `\n${site}` : ''}`,
       ].join('\n');
-      if (await notify(`🛑 ${h.symbol} hit your stop-loss ($${l.stop})`, body)) {
+      if (await notify(prev ? `🛑 ${h.symbol} still below your stop-loss ($${l.stop})` : `🛑 ${h.symbol} hit your stop-loss ($${l.stop})`, body)) {
         fired[h.symbol] = { at: new Date().toISOString(), price: q.price, stop: l.stop };
         say('info', `Stop-loss: ${h.symbol} $${q.price} ≤ $${l.stop}.`);
         n++;
@@ -159,6 +182,7 @@ export async function checkStops(s: Partial<Settings>, notify: Notify, say: Say)
   }
   // Forget stocks you no longer own.
   const held = new Set(holdings.map((h) => h.symbol));
-  await writeServer('stopFired', Object.fromEntries(Object.entries(fired).filter(([sym]) => held.has(sym))));
-  return n;
+  const kept = Object.fromEntries(Object.entries(fired).filter(([sym]) => held.has(sym)));
+  await writeServer('stopFired', kept);
+  return { sent: n, fired: kept };
 }

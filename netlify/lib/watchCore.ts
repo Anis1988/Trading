@@ -2,19 +2,19 @@ import type { Headline, HistoryItem, ScoreEntry, Settings, Signal } from '../../
 import { rulesOf, sizeQty } from '../../src/lib/strictness';
 import { generateSignals } from '../../src/lib/signals';
 import { planOrder, formatInstruction } from '../../src/lib/instructions';
-import { computeRisk, stopPctFor } from '../../src/lib/risk';
+import { buyStopPct, computeRisk } from '../../src/lib/risk';
 import { tradeEmailParams } from '../../src/lib/emailParams';
 import { uid } from '../../src/lib/util';
-import { finnhubNews, googleNews, nasdaqNews, secFilings, yahooHistory, yahooNews, type ServerHeadline } from './feeds';
+import { finnhubNews, googleNews, nasdaqNews, secFilings, yahooHistory, yahooNews, yahooQuote, type ServerHeadline } from './feeds';
 import { analyze, type Analysis } from '../../src/lib/trend';
 import { TREND_CHECK_EVERY_MS, trendSellSignals } from '../../src/lib/trendSignals';
 import { reviewTrade } from './reviewCore';
 import { isAbout, profiles } from './relevance';
 import { sendServerEmail, serverEmailReady } from './mailer';
 import { pushAll } from './push';
-import { BACK_ON_EVERY_MS, checkBackOn, checkPriceAlerts, checkStops } from './extraAlerts';
+import { BACK_ON_EVERY_MS, QUIET_DAYS, FURTHER_DROP, checkBackOn, checkPriceAlerts, checkStops, newerTold, stillTold, type StopHit, type Told } from './extraAlerts';
 import { textEmailParams } from '../../src/lib/emailParams';
-import { appendServerLog, readServer, readState, writeServer, writeState, type ServerLogEntry } from './state';
+import { appendServerLog, claimOnce, pruneClaims, readServer, readState, writeServer, writeState, type ServerLogEntry } from './state';
 
 const MAX_AGE_MS = 24 * 3600_000;
 const MAX_REVIEWS_PER_RUN = 2; // keep AI spend low
@@ -52,6 +52,11 @@ export async function runWatch(opts: { force?: boolean } = {}): Promise<WatchRes
     const counter = await readServer<{ day: string; n: number }>('emails', { day: today, n: 0 });
     if (counter.day !== today) Object.assign(counter, { day: today, n: 0 });
     const notify = async (title: string, body: string): Promise<boolean> => {
+      // Another run already sent this one this hour (two runs overlapping): count it as sent, don't send it again.
+      if (!(await claimOnce(`notify/${title}`))) {
+        say('info', `Already sent this hour, not sent again: ${title}`);
+        return true;
+      }
       let ok = false;
       if (s.toEmail && serverEmailReady() && counter.n < MAX_EMAILS_PER_DAY) {
         try {
@@ -65,9 +70,10 @@ export async function runWatch(opts: { force?: boolean } = {}): Promise<WatchRes
       if (await pushAll({ title, body, tag: title }).catch(() => 0)) ok = true;
       return ok;
     };
+    let stopFired: Record<string, StopHit> = {};
     try {
       if (s.priceAlerts?.length) await checkPriceAlerts(s.priceAlerts, notify, say);
-      await checkStops(s, notify, say);
+      stopFired = (await checkStops(s, notify, say)).fired;
       if (Date.now() - (await readServer<number>('backOnAt', 0)) > BACK_ON_EVERY_MS) {
         await writeServer('backOnAt', Date.now());
         await checkBackOn(s, state.data.scoreLog ?? [], notify, say);
@@ -110,12 +116,27 @@ export async function runWatch(opts: { force?: boolean } = {}): Promise<WatchRes
       ).filter((a): a is Analysis => !!a);
       trendSignals = trendSellSignals(analyses, holdings, previous);
     }
-    const signals = [
+    // A SELL you were already told about (SELL alert or stop-loss warning) stays quiet for a week, unless the price
+    // fell another 10% since: one reminder instead of the same email every hour. Checked before the AI (no cost).
+    const sellTold = await readServer<Record<string, Told>>('sellTold', {});
+    const quiet = new Set<string>();
+    const candidates = [
       ...generateSignals(fresh, symbols, {
         defaultQty: s.defaultQty ?? 1, minConfidence: s.minConfidence ?? 0.6, existing: previous, source: 'local',
       }).map((x) => ({ ...x, origin: 'news' as const })),
       ...trendSignals,
-    ]
+    ];
+    for (const sym of new Set(candidates.filter((x) => x.side === 'SELL').map((x) => x.symbol))) {
+      const last = newerTold(sellTold[sym], stopFired[sym]);
+      if (!last) continue;
+      const price = (await yahooQuote(sym).catch(() => null))?.price;
+      if (stillTold(last, price)) {
+        quiet.add(sym);
+        say('info', `SELL ${sym}: you were told on ${last.at.slice(0, 10)} at $${last.price}. Quiet until it falls another ${FURTHER_DROP}% or ${QUIET_DAYS} days pass.`);
+      }
+    }
+    const signals = candidates
+      .filter((x) => !(x.side === 'SELL' && quiet.has(x.symbol)))
       // Only strong signals are worth paying an AI check for.
       .filter((x) => x.confidence >= Math.max(s.aiMinConfidence ?? 0.75, s.autoEmailMinConfidence ?? 0.85))
       .sort((a, b) => b.confidence - a.confidence)
@@ -152,7 +173,7 @@ export async function runWatch(opts: { force?: boolean } = {}): Promise<WatchRes
         say('info', `${sig.side} ${sig.symbol}: AI ${r.verdict}. ${r.rationale}`);
         if (r.verdict !== 'APPROVE' || sig.confidence < (s.autoEmailMinConfidence ?? 0.85)) continue;
 
-        const risk0 = computeRisk(sig.side, price, s.riskPerTrade ?? 100, stopPctFor(r.quote?.volPct, s.stopLossPct ?? 5, s.smartStop ?? true));
+        const risk0 = computeRisk(sig.side, price, s.riskPerTrade ?? 100, buyStopPct(sig.symbol, r.quote?.volPct, s));
         // 🎚️ Shares follow the level the review used (Risky buys smaller).
         const risk = risk0 ? { ...risk0, suggestedQty: sizeQty(risk0.suggestedQty, rulesOf(r.level, s)) } : null;
         const ready: Signal = {
@@ -160,6 +181,11 @@ export async function runWatch(opts: { force?: boolean } = {}): Promise<WatchRes
           review: { verdict: r.verdict, confidence: r.confidence, rationale: r.rationale, risks: r.risks, holdingNote: r.holdingNote, price, earnings: r.earnings, analysts: r.analysts, market: r.market, reddit: r.reddit, health: r.health, insiders: r.insiders },
         };
         const plan = planOrder(s.limits?.[sig.symbol]);
+        // Two overlapping runs: only the first sends this alert.
+        if (!(await claimOnce(`trade/${ready.side}/${ready.symbol}`))) {
+          say('info', `${ready.side} ${ready.symbol}: already sent this hour, not sent again.`);
+          continue;
+        }
         let channelNote = '';
         if (s.toEmail && serverEmailReady() && counter.n < MAX_EMAILS_PER_DAY) {
           await sendServerEmail(tradeEmailParams(ready, plan, s.toEmail));
@@ -174,6 +200,7 @@ export async function runWatch(opts: { force?: boolean } = {}): Promise<WatchRes
           say('warn', `${sig.symbol}: approved but no email or notification could be sent (check server email / notification setup).`);
           continue;
         }
+        if (ready.side === 'SELL' && price) sellTold[ready.symbol] = { at: new Date().toISOString(), price };
         newHistory.push({
           id: uid(), signalId: ready.id, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), symbol: ready.symbol, side: ready.side, qty: ready.qty,
           orderType: plan.orderType, limitPrice: plan.limitPrice, reason: ready.reason, confidence: ready.confidence,
@@ -186,6 +213,9 @@ export async function runWatch(opts: { force?: boolean } = {}): Promise<WatchRes
     }
     await writeServer('emails', counter);
     await writeServer('signals', [...signals, ...previous].slice(0, 200));
+    const held = new Set(holdings.map((h) => h.symbol));
+    await writeServer('sellTold', Object.fromEntries(Object.entries(sellTold).filter(([sym]) => held.has(sym))));
+    await pruneClaims();
 
     // 4. put alerts and scores into the synced document so every device shows them
     if (newHistory.length || newScores.length) {

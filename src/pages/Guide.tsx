@@ -656,6 +656,7 @@ export function Guide() {
 
           <Section title="Smart stop-loss" subtitle="A safety exit sized to each stock" icon={Icon.shield}>
             <P>A stop-loss is a price where you sell to stop a loss from growing. The app sizes it to how much each stock normally moves in a day (about 2.5 normal days, between 3% and 15%).</P>
+            <P>This smart stop is used when your 🛑 <b>stop-loss watch is off</b>. With the watch on (the normal setting), every BUY uses the watch's % instead, so the stop you buy with is the same one that warns you later, and the number of shares keeps that loss at your limit.</P>
             <Example caption="Calm stock vs jumpy stock, both bought at $100.">
               <div className="grid grid-cols-2 gap-2">
                 <div className="panel space-y-1 text-sm">
@@ -740,7 +741,8 @@ export function Guide() {
               <li><b>Below what you paid:</b> with 10%, a stock you bought at $200 warns you at $180.</li>
               <li><b>Trailing (follows the price up):</b> it is also measured from the highest close since you bought, so when a stock has gone up, the stop goes up with it and protects your gain. It never goes back down. Needs the date you bought (My holdings).</li>
               <li>The higher of the two is your stop. Each stock can have its own % ("Same" = the main setting).</li>
-              <li>Checked once an hour on weekdays with <b>Background alerts</b> on. One warning per stock; it starts watching again once the price climbs back 3% above the stop.</li>
+              <li>Checked once an hour on weekdays with <b>Background alerts</b> on. You get a warning when it gets there. If it stays below, you get a reminder after it falls another 10%, or once a week, whichever comes first. It starts watching again once the price climbs back 3% above the stop.</li>
+              <li><b>Same stop for buying:</b> while the watch is on, every BUY suggests this stop and a number of shares so that a fall to it loses about your limit (Settings → Risk, <i>Most I want to lose on one trade</i>). With 10% and $100: a $50 stock gets a $45 stop and 20 shares.</li>
               <li>On Today, each stock shows its stop: grey = fine, <span className="text-amber-200">amber</span> = within 3%, <span className="text-red-300">red</span> = reached.</li>
             </ul>
             <Example caption="Made-up numbers. Settings → Alerts & email → Stop-loss watch (the list does nothing here).">
@@ -748,6 +750,12 @@ export function Guide() {
                 <StopRow h={STOP_A} l={stopFor(STOP_A, 186, STOP_DEFAULT)} />
                 <StopRow h={STOP_B} l={stopFor(STOP_B, 176, STOP_DEFAULT, STOP_B_DATES, STOP_B_CLOSES)} custom={undefined} />
               </ul>
+            </Example>
+            <Example caption="Made-up reminder: the stock kept falling after the first warning.">
+              <section className="card space-y-1 !border-red-400/40 !bg-red-500/10 text-sm">
+                <p className="label !text-red-200">🛑 EXMPL still below your stop-loss ($180)</p>
+                <p>EXMPL is $158, still below your stop-loss of $180 (10% under what you paid, $200). It fell another 12.2% since my last warning on Nov 3 ($180).</p>
+              </section>
             </Example>
             <Example caption="What the tile on Today shows: AAPL (paid $200) is fine; NVDA rose to $190 and slid back, so its trailing stop of $171 is close.">
               <StopBadge l={stopFor(STOP_A, 186, STOP_DEFAULT)!} />
@@ -776,10 +784,12 @@ export function Guide() {
               <li><b>Email me</b> (button): sends one instruction now.</li>
               <li><b>Auto-email (app open)</b>: emails BUY/SELL calls the AI approved, but only while the app is open on that device.</li>
               <li><b>Background alerts (app closed)</b>: the server checks once an hour on weekdays (about 7am–7pm New York) and emails you approved calls even when your phone is locked. It also checks your stocks' trends every hour. When this is on, the app does not send its own auto-email too, so you never get the same email twice.</li>
+              <li><b>No repeats:</b> once you've been told to SELL a stock (a SELL alert or a 🛑 stop-loss warning), the app stays quiet about it for a week, unless the price falls another 10%. Each alert goes out once, even if two hourly checks happen to run at the same moment.</li>
               <li><b>Notifications</b>: a phone alert for background alerts. On iPhone, first add the app to your Home Screen (Safari → Share → Add to Home Screen) and open it from there.</li>
               <li><b>Android app notifications</b>: the Android app gets the same alerts as phone notifications through Google's free Firebase service. One-time setup: upload your Firebase key file in <b>Settings → Notifications → Android app notifications</b> (from your computer), then turn on Notifications inside the app.</li>
               <li><b>Weekly summary</b>: every Friday after the market closes: your profit/loss, the week's instructions and the scoreboard.</li>
               <li><b>Stop all</b> (top right): everything stops, on all your devices and on the server: no AI checks (no AI cost), no emails, no phone notifications, no news checks, no hourly background check, no morning brief, no weekly email. Prices still show while you look at the app. It does not touch Fidelity and deletes nothing. Press <b>Resume</b> on Today to start again (auto-email stays off until you turn it back on).</li>
+              <li><b>🎛️ Paused from Master</b> (your dashboard of all your apps): Master can pause this app or switch its AI off, together with your other apps. Paused there = the same as Stop all on the server (no AI, emails, notifications or background checks); AI off there = no AI checks, while the free rules still decide BUY and SELL. Turn it back on in Master: it counts here within a minute.</li>
             </ul>
             <Example caption="What Today shows while everything is stopped (this Resume does nothing).">
               <div className="card flex items-center justify-between gap-3 !border-red-400/40 !bg-red-500/10">

@@ -1,4 +1,5 @@
 import type { Side } from '../types';
+import { stopSettings, type StopWatch } from './stopWatch';
 
 export interface Risk {
   entry: number;
@@ -38,4 +39,15 @@ export function dailyVolPct(closes: number[], days = 14): number | undefined {
 export function stopPctFor(volPct: number | undefined, fixedPct: number, smart: boolean): number {
   if (!smart || !volPct) return fixedPct;
   return Math.round(Math.min(15, Math.max(3, volPct * 2.5)) * 10) / 10;
+}
+
+/**
+ * The stop-loss % for a BUY (the suggested stop and the share count). With the 🛑 stop-loss watch on, it is the watch's own %
+ * for that stock, so the stop in a BUY is the same one that warns you later and the share count keeps the loss there within
+ * "Most I want to lose on one trade". Watch off: the smart or fixed stop as before.
+ */
+export function buyStopPct(symbol: string, volPct: number | undefined, s: { stopLossPct?: number; smartStop?: boolean; stopWatch?: StopWatch }): number {
+  const sw = stopSettings(s);
+  if (sw.on) return sw.custom?.[symbol] ?? sw.pct;
+  return stopPctFor(volPct, s.stopLossPct ?? 5, s.smartStop ?? true);
 }
